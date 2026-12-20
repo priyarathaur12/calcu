@@ -16,7 +16,7 @@
             color: #fff5f5;
         }
         .calculator {
-            width: min(340px, calc(100vw - 32px));
+            width: min(430px, calc(100vw - 32px));
             padding: 20px;
             background: #5a0f18;
             border: 1px solid #9d2633;
@@ -39,7 +39,7 @@
         }
         .keys {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 8px;
         }
         button {
@@ -55,6 +55,7 @@
         .operator { background: #8a1d29; }
         .equals { background: #dca03d; border-color: #e8b85a; color: #2a080b; }
         .equals:hover { background: #efb64d; }
+        .scientific { background: #431015; font-size: 16px; }
         .zero { grid-column: span 2; }
     </style>
 </head>
@@ -63,28 +64,45 @@
         <h1>Priya Calculator</h1>
         <input class="display" id="display" value="0" readonly aria-label="Calculator result">
         <div class="keys">
+            <button type="button" class="scientific" data-action="constant" data-value="pi">&pi;</button>
+            <button type="button" class="scientific" data-action="constant" data-value="e">e</button>
+            <button type="button" class="scientific" data-action="function" data-value="sqrt">sqrt</button>
+            <button type="button" class="scientific" data-action="function" data-value="square">x&sup2;</button>
+            <button type="button" class="scientific" data-action="function" data-value="factorial">x!</button>
+
+            <button type="button" class="scientific" data-action="function" data-value="sin">sin</button>
+            <button type="button" class="scientific" data-action="function" data-value="cos">cos</button>
+            <button type="button" class="scientific" data-action="function" data-value="tan">tan</button>
+            <button type="button" class="scientific" data-action="function" data-value="ln">ln</button>
+            <button type="button" class="scientific" data-action="function" data-value="log">log</button>
+
             <button type="button" data-action="clear">C</button>
             <button type="button" data-action="backspace">&#9003;</button>
             <button type="button" data-value="%">%</button>
-            <button type="button" class="operator" data-value="/">&#247;</button>
+            <button type="button" data-value="(">(</button>
+            <button type="button" data-value=")">)</button>
 
             <button type="button" data-value="7">7</button>
             <button type="button" data-value="8">8</button>
             <button type="button" data-value="9">9</button>
-            <button type="button" class="operator" data-value="*">&#215;</button>
+            <button type="button" class="operator" data-value="/">&#247;</button>
+            <button type="button" class="scientific" data-value="^">xʸ</button>
 
             <button type="button" data-value="4">4</button>
             <button type="button" data-value="5">5</button>
             <button type="button" data-value="6">6</button>
-            <button type="button" class="operator" data-value="-">&#8722;</button>
+            <button type="button" class="operator" data-value="*">&#215;</button>
+            <button type="button" class="scientific" data-action="reciprocal">1/x</button>
 
             <button type="button" data-value="1">1</button>
             <button type="button" data-value="2">2</button>
             <button type="button" data-value="3">3</button>
-            <button type="button" class="operator" data-value="+">+</button>
+            <button type="button" class="operator" data-value="-">&#8722;</button>
+            <button type="button" class="scientific" data-action="absolute">|x|</button>
 
             <button type="button" class="zero" data-value="0">0</button>
             <button type="button" data-value=".">.</button>
+            <button type="button" class="operator" data-value="+">+</button>
             <button type="button" class="equals" data-action="calculate">=</button>
         </div>
     </main>
@@ -113,13 +131,69 @@
                 return;
             }
 
+            if (button.dataset.action === "constant") {
+                expression += button.dataset.value === "pi" ? "Math.PI" : "Math.E";
+                updateDisplay(expression);
+                return;
+            }
+
+            if (button.dataset.action === "function") {
+                const functions = {
+                    sin: "sin(", cos: "cos(", tan: "tan(", ln: "ln(",
+                    log: "log(", sqrt: "sqrt(", square: "(", reciprocal: "1/("
+                };
+                const name = button.dataset.value;
+
+                if (name === "square") {
+                    expression += "^2";
+                } else if (name === "factorial") {
+                    expression += "!";
+                } else {
+                    expression += functions[name];
+                }
+                updateDisplay(expression);
+                return;
+            }
+
+            if (button.dataset.action === "reciprocal") {
+                expression = `1/(${expression || "0"})`;
+                updateDisplay(expression);
+                return;
+            }
+
+            if (button.dataset.action === "absolute") {
+                expression = `abs(${expression || "0"})`;
+                updateDisplay(expression);
+                return;
+            }
+
             if (button.dataset.action === "calculate") {
                 try {
                     if (!expression) return;
-                    const safeExpression = expression.replace(/%/g, "/100");
-                    if (!/^[-+*/().0-9\s]+$/.test(safeExpression)) throw new Error();
-                    const result = Function(`"use strict"; return (${safeExpression})`)();
-                    if (!Number.isFinite(result)) throw new Error();
+                    let safeExpression = expression
+                        .replace(/%/g, "/100")
+                        .replace(/\bpi\b/g, "Math.PI")
+                        .replace(/\^/g, "**")
+                        .replace(/sin\(([^()]*)\)/g, "Math.sin((Math.PI/180)*($1))")
+                        .replace(/cos\(([^()]*)\)/g, "Math.cos((Math.PI/180)*($1))")
+                        .replace(/tan\(([^()]*)\)/g, "Math.tan((Math.PI/180)*($1))")
+                        .replace(/ln\(([^()]*)\)/g, "Math.log($1)")
+                        .replace(/log\(([^()]*)\)/g, "Math.log10($1)")
+                        .replace(/sqrt\(([^()]*)\)/g, "Math.sqrt($1)")
+                        .replace(/abs\(([^()]*)\)/g, "Math.abs($1)");
+
+                    safeExpression = safeExpression.replace(/(\d+(?:\.\d+)?)!/g, "factorial($1)");
+                    if (!/^[A-Za-z0-9+\-*/().\s]+$/.test(safeExpression)) throw new Error();
+
+                    const factorial = (n) => {
+                        if (!Number.isInteger(n) || n < 0 || n > 170) throw new Error();
+                        let result = 1;
+                        for (let i = 2; i <= n; i++) result *= i;
+                        return result;
+                    };
+
+                    const result = Function("factorial", `"use strict"; return (${safeExpression})`)(factorial);
+                    if (!Number.isFinite(result) || result === undefined) throw new Error();
                     expression = String(Number(result.toPrecision(12)));
                     updateDisplay(expression);
                 } catch {
