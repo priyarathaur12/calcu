@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priya Calculator</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            font-family: Georgia, "Times New Roman", serif;
+            background: #160607;
+            color: #fff5f5;
+        }
+        .calculator {
+            width: min(340px, calc(100vw - 32px));
+            padding: 20px;
+            background: #5a0f18;
+            border: 1px solid #9d2633;
+            border-radius: 8px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48);
+        }
+        h1 { margin: 0 0 16px; font-size: 22px; letter-spacing: 0; }
+        .display {
+            width: 100%;
+            height: 68px;
+            margin-bottom: 14px;
+            padding: 12px;
+            border: 1px solid #a52c39;
+            border-radius: 6px;
+            background: #26090c;
+            color: #fff5f5;
+            text-align: right;
+            font-size: 30px;
+            font-family: inherit;
+        }
+        .keys {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        button {
+            height: 56px;
+            border: 1px solid #7d1d28;
+            border-radius: 6px;
+            background: #741722;
+            color: #fff5f5;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        button:hover { background: #8f202d; }
+        .operator { background: #8a1d29; }
+        .equals { background: #dca03d; border-color: #e8b85a; color: #2a080b; }
+        .equals:hover { background: #efb64d; }
+        .zero { grid-column: span 2; }
+    </style>
+</head>
+<body>
+    <main class="calculator">
+        <h1>Priya Calculator</h1>
+        <input class="display" id="display" value="0" readonly aria-label="Calculator result">
+        <div class="keys">
+            <button type="button" data-action="clear">C</button>
+            <button type="button" data-action="backspace">&#9003;</button>
+            <button type="button" data-value="%">%</button>
+            <button type="button" class="operator" data-value="/">&#247;</button>
+
+            <button type="button" data-value="7">7</button>
+            <button type="button" data-value="8">8</button>
+            <button type="button" data-value="9">9</button>
+            <button type="button" class="operator" data-value="*">&#215;</button>
+
+            <button type="button" data-value="4">4</button>
+            <button type="button" data-value="5">5</button>
+            <button type="button" data-value="6">6</button>
+            <button type="button" class="operator" data-value="-">&#8722;</button>
+
+            <button type="button" data-value="1">1</button>
+            <button type="button" data-value="2">2</button>
+            <button type="button" data-value="3">3</button>
+            <button type="button" class="operator" data-value="+">+</button>
+
+            <button type="button" class="zero" data-value="0">0</button>
+            <button type="button" data-value=".">.</button>
+            <button type="button" class="equals" data-action="calculate">=</button>
+        </div>
+    </main>
+
+    <script>
+        const display = document.getElementById("display");
+        let expression = "";
+
+        function updateDisplay(value) {
+            display.value = value || "0";
+        }
+
+        document.querySelector(".keys").addEventListener("click", (event) => {
+            const button = event.target.closest("button");
+            if (!button) return;
+
+            if (button.dataset.action === "clear") {
+                expression = "";
+                updateDisplay("0");
+                return;
+            }
+
+            if (button.dataset.action === "backspace") {
+                expression = expression.slice(0, -1);
+                updateDisplay(expression);
+                return;
+            }
+
+            if (button.dataset.action === "calculate") {
+                try {
+                    if (!expression) return;
+                    const safeExpression = expression.replace(/%/g, "/100");
+                    if (!/^[-+*/().0-9\s]+$/.test(safeExpression)) throw new Error();
+                    const result = Function(`"use strict"; return (${safeExpression})`)();
+                    if (!Number.isFinite(result)) throw new Error();
+                    expression = String(Number(result.toPrecision(12)));
+                    updateDisplay(expression);
+                } catch {
+                    expression = "";
+                    updateDisplay("Error");
+                }
+                return;
+            }
+
+            expression += button.dataset.value;
+            updateDisplay(expression);
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (/^[0-9.+*/%-]$/.test(event.key)) {
+                expression += event.key;
+                updateDisplay(expression);
+            } else if (event.key === "Enter") {
+                document.querySelector('[data-action="calculate"]').click();
+            } else if (event.key === "Backspace") {
+                expression = expression.slice(0, -1);
+                updateDisplay(expression);
+            } else if (event.key === "Escape") {
+                expression = "";
+                updateDisplay("0");
+            }
+        });
+    </script>
+</body>
+</html>
